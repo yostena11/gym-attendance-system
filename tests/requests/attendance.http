@@ -1,0 +1,23 @@
+#@baseUrl = http://127.0.0.1:5000
+#@token = {{login.response.body.access_token}}
+### QR Attendance
+
+POST {{baseUrl}}/api/attendance/check-in
+Authorization: Bearer {{login.response.body.data.access_token}}
+Content-Type: application/json
+
+{
+    "qr_token": "cf7e9feb-1592-47ef-807b-7cee8cf4dad9"
+}
+
+###
+
+### Get Attendance
+GET {{baseUrl}}/api/v1/attendance
+Authorization: Bearer {{token}}
+
+###
+
+### Get Members
+GET {{baseUrl}}/api/v1/members
+Authorization: Bearer {{token}}

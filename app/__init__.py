@@ -4,7 +4,7 @@ from flask import Flask
 from flask_migrate import Migrate
 
 from app.blueprints import register_blueprints
-from app.core.config import config_by_name
+from app.config import config_by_name
 from app.extensions import db, jwt
 
 

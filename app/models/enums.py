@@ -13,4 +13,4 @@ class MemberStatus(str, enum.Enum):
 
 class AttendanceMethod(str, enum.Enum):
     QR = "qr"
-    MANUAL = "manual"
+    EMPLOYEE_ID = "employee_id"

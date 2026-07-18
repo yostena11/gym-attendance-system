@@ -1,0 +1,43 @@
+@baseUrl = http://127.0.0.1:5000
+
+### Login
+# @name login
+
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+    "username": "reception3",
+    "password": "Password123"
+}
+
+###
+
+### Get Members
+
+
+GET {{baseUrl}}/api/v1/members
+Authorization: Bearer {{login.response.body.data.access_token}}
+
+###
+
+### Successful QR Attendance
+
+POST {{baseUrl}}/api/v1/attendance/check-in
+Authorization: Bearer {{login.response.body.data.access_token}}
+Content-Type: application/json
+
+
+{
+    "qr_token": "162b6941-10f9-4437-8224-3c5902a34724"
+}
+
+###
+
+POST {{baseUrl}}/api/v1/attendance/check-in/employee-id
+Authorization: Bearer {{login.response.body.data.access_token}}
+Content-Type: application/json
+
+{
+    "employee_id": "E00002"
+}
