@@ -18,6 +18,16 @@ def can_manage_user(current_role, current_branch_id, target_user):
 
     return False
 
+def can_create_member(current_role, current_branch_id, target_branch_id):
+    """
+    Determines whether the current user may create a member in the
+    given target branch.
+    """
+
+    if current_role == UserRole.ADMIN:
+        return True
+
+    return target_branch_id == current_branch_id
 
 def can_change_role(current_role, target_user, new_role):
     """

@@ -4,7 +4,8 @@ from flask import Flask
 from flask_migrate import Migrate
 
 from app.blueprints import register_blueprints
-from app.config import config_by_name
+from app.core.config import config_by_name
+from app.core.errors import register_error_handlers
 from app.extensions import db, jwt
 
 
@@ -19,11 +20,12 @@ def create_app(config_name: str | None = None) -> Flask:
 
     db.init_app(app)
     jwt.init_app(app)
-    
+
     Migrate(app, db)
 
     from app import models  # noqa: F401
 
     register_blueprints(app)
+    register_error_handlers(app)
 
     return app

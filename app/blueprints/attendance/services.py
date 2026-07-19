@@ -1,166 +1,142 @@
 from datetime import date, datetime
 
+from flask import jsonify, request
+from flask_jwt_extended import get_jwt, get_jwt_identity
+from sqlalchemy.exc import IntegrityError
+
 from app.extensions import db
 from app.models.attendance import Attendance
 from app.models.attendance_schedule import AttendanceSchedule
 from app.models.member import Member
-from app.models.user import User
-from app.models.enums import AttendanceMethod, MemberStatus, UserRole
+from app.models.enums import AttendanceMethod, MemberStatus
 
 
-# ---------------------------------------------------------------------------
-# Exceptions
-#
-# Services raise these instead of returning HTTP responses. The route layer
-# is responsible for translating them into the standardized JSON envelope
-# and HTTP status code.
-# ---------------------------------------------------------------------------
+def check_in(user_id):
+    data = request.get_json()
 
-class AttendanceError(Exception):
-    """Base exception for attendance business rule violations."""
+    if not data:
+        return jsonify({
+            "success": False,
+            "message": "Request body is required."
+        }), 400
 
-    status_code = 400
+    qr_token = data.get("qr_token")
 
-    def __init__(self, message):
-        super().__init__(message)
-        self.message = message
+    if not qr_token:
+        return jsonify({
+            "success": False,
+            "message": "QR token is required."
+        }), 400
 
+    member = Member.query.filter_by(qr_token=qr_token).first()
 
-class MembershipExpiredError(AttendanceError):
-    status_code = 403
+    if not member:
+        return jsonify({
+            "success": False,
+            "message": "Invalid QR code."
+        }), 404
 
-
-class MemberNotActiveError(AttendanceError):
-    status_code = 403
-
-
-class BranchAccessError(AttendanceError):
-    status_code = 403
-
-
-class DuplicateAttendanceError(AttendanceError):
-    status_code = 409
-
-
-class ScheduleNotConfiguredError(AttendanceError):
-    status_code = 500
-
-
-class AttendanceClosedError(AttendanceError):
-    status_code = 403
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def find_member_by_qr(qr_token):
-    """Look up a member by their QR token. Returns None if not found."""
-    return Member.query.filter_by(qr_token=qr_token).first()
-
-def find_member_by_employee_id(employee_id):
-    """Look up a member by their Employee ID. Returns None if not found."""
-    return Member.query.filter_by(employee_id=employee_id).first()
-
-def validate_member_status(member):
-    """
-    Ensures the member's membership has not expired and their status
-    is ACTIVE.
-    """
     today = date.today()
 
+    # Check membership expiration
     if member.membership_end < today:
-        raise MembershipExpiredError("Membership has expired.")
+        return jsonify({
+            "success": False,
+            "message": "Membership has expired."
+        }), 403
 
+    # Check member status
     if member.status != MemberStatus.ACTIVE:
-        raise MemberNotActiveError(f"Member is {member.status.value}.")
+        return jsonify({
+            "success": False,
+            "message": f"Member is {member.status.value}."
+        }), 403
 
+    # Check receptionist branch
+    claims = get_jwt()
+    user_branch_id = claims.get("branch_id")
 
-def validate_branch_access(member, user_id):
-    """
-    Ensures the acting user is allowed to record attendance for this
-    member's branch. Admins may act on any branch; all other roles are
-    restricted to their own branch.
-    """
-    user = db.session.get(User, user_id)
+    if user_branch_id != member.branch_id:
+        return jsonify({
+            "success": False,
+            "message": "Member belongs to another branch."
+        }), 403
 
-    if user is None:
-        raise BranchAccessError("Acting user not found.")
-
-    if user.role == UserRole.ADMIN:
-        return
-
-    if user.branch_id != member.branch_id:
-        raise BranchAccessError("Member belongs to another branch.")
-
-
-def check_duplicate_attendance(member_id):
-    """Ensures the member has not already checked in today."""
-    today = date.today()
-
-    existing = Attendance.query.filter_by(
-        member_id=member_id,
+    # Duplicate Attendance Check (fast-path; the unique constraint below
+    # is the authoritative guard against a concurrent duplicate)
+    attendance = Attendance.query.filter_by(
+        member_id=member.id,
         attendance_date=today,
     ).first()
 
-    if existing:
-        raise DuplicateAttendanceError("Member has already checked in today.")
+    if attendance:
+        return jsonify({
+            "success": False,
+            "message": "Member has already checked in today."
+        }), 409
 
-
-def validate_attendance_schedule(branch_id):
-    """
-    Ensures the branch has an active schedule configured and that the
-    current time falls within a morning or evening session.
-    """
     schedule = AttendanceSchedule.query.filter_by(
-        branch_id=branch_id,
+        branch_id=member.branch_id,
         is_active=True,
     ).first()
 
     if not schedule:
-        raise ScheduleNotConfiguredError("Attendance schedule not configured.")
+        return jsonify({
+            "success": False,
+            "message": "Attendance schedule not configured."
+        }), 500
 
     current_time = datetime.now().time()
 
-    morning_session = schedule.morning_start <= current_time <= schedule.morning_end
-    evening_session = schedule.evening_start <= current_time <= schedule.evening_end
+    morning_session = (
+        schedule.morning_start <= current_time <= schedule.morning_end
+    )
+
+    evening_session = (
+        schedule.evening_start <= current_time <= schedule.evening_end
+    )
 
     if not (morning_session or evening_session):
-        raise AttendanceClosedError("Attendance is currently closed.")
-
-
-# ---------------------------------------------------------------------------
-# Core service
-# ---------------------------------------------------------------------------
-
-def record_attendance(member, user_id, attendance_method):
-    """
-    Validates all attendance business rules and creates an Attendance
-    record for the given member.
-
-    Raises an AttendanceError subclass if any rule fails.
-    Returns the created Attendance object on success.
-    """
-    validate_member_status(member)
-    validate_branch_access(member, user_id)
-    check_duplicate_attendance(member.id)
-    validate_attendance_schedule(member.branch_id)
+        return jsonify({
+            "success": False,
+            "message": "Attendance is currently closed."
+        }), 403
 
     attendance = Attendance(
         member_id=member.id,
         branch_id=member.branch_id,
-        created_by=user_id,
-        attendance_method=attendance_method,
+        created_by=int(get_jwt_identity()),
+        attendance_method=AttendanceMethod.QR,
     )
 
     db.session.add(attendance)
-    db.session.commit()
 
-    return attendance
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({
+            "success": False,
+            "message": "Member has already checked in today."
+        }), 409
+
+    return jsonify({
+        "success": True,
+        "message": "Attendance recorded successfully.",
+        "data": {
+            "attendance_id": attendance.id,
+            "member_id": member.id,
+            "member_code": member.member_code,
+            "employee_id": member.employee_id,
+            "full_name": member.full_name,
+            "branch_id": member.branch_id,
+            "attendance_method": attendance.attendance_method.value,
+            "check_in_time": attendance.check_in_time.isoformat(),
+        }
+    }), 201
 
 
 def list_attendance():
-    """Returns all attendance records, most recent first."""
     attendances = Attendance.query.order_by(
         Attendance.check_in_time.desc()
     ).all()
@@ -180,4 +156,8 @@ def list_attendance():
             "check_in_time": attendance.check_in_time.isoformat(),
         })
 
-    return result
+    return jsonify({
+        "success": True,
+        "count": len(result),
+        "data": result,
+    }), 200
