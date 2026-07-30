@@ -13,4 +13,17 @@ class MemberStatus(str, enum.Enum):
 
 class AttendanceMethod(str, enum.Enum):
     QR = "qr"
-    EMPLOYEE_ID = "employee_id"
+    MANUAL = "manual"
+
+class DayOfWeek(str, enum.Enum):
+    MONDAY = "monday"
+    TUESDAY = "tuesday"
+    WEDNESDAY = "wednesday"
+    THURSDAY = "thursday"
+    FRIDAY = "friday"
+    SATURDAY = "saturday"
+    SUNDAY = "sunday"
+
+class WorkoutSession(str, enum.Enum):
+    MORNING = "morning"
+    EVENING = "evening"

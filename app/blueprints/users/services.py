@@ -262,7 +262,22 @@ def update_user(user_id):
             }), 403
 
         user.branch_id = branch.id
-        
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "User updated successfully.",
+        "data": {
+            "id": user.id,
+            "username": user.username,
+            "full_name": user.full_name,
+            "role": user.role.value,
+            "branch_id": user.branch_id,
+            "is_active": user.is_active,
+        }
+    }), 200
+
 def update_status(user_id):
     data = request.get_json()
 
@@ -299,6 +314,22 @@ def update_status(user_id):
     # Update active status
     if "is_active" in data:
         user.is_active = bool(data["is_active"])
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "User status updated successfully.",
+        "data": {
+            "id": user.id,
+            "username": user.username,
+            "full_name": user.full_name,
+            "role": user.role.value,
+            "branch_id": user.branch_id,
+            "is_active": user.is_active,
+        }
+    }), 200
+
 def reset_password(user_id):
 
     data = request.get_json()
@@ -347,19 +378,4 @@ def reset_password(user_id):
     return jsonify({
         "success": True,
         "message": "Password reset successfully."
-    }), 200
-
-    db.session.commit()
-
-    return jsonify({
-        "success": True,
-        "message": "User updated successfully.",
-        "data": {
-            "id": user.id,
-            "username": user.username,
-            "full_name": user.full_name,
-            "role": user.role.value,
-            "branch_id": user.branch_id,
-            "is_active": user.is_active,
-        }
     }), 200

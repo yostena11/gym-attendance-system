@@ -51,6 +51,11 @@ class Member(db.Model):
         back_populates="member",
         lazy="dynamic",
     )
+    workout_schedules = db.relationship(
+        "MemberWorkoutSchedule",
+        back_populates="member",
+        lazy="dynamic",
+    )
 
     def __repr__(self) -> str:
         return f"<Member {self.member_code} ({self.full_name})>"

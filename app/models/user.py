@@ -49,6 +49,12 @@ class User(db.Model):
         foreign_keys="MembershipRenewal.renewed_by",
         lazy="dynamic",
     )
+    workout_schedules_created = db.relationship(
+        "MemberWorkoutSchedule",
+        back_populates="created_by_user",
+        foreign_keys="MemberWorkoutSchedule.created_by",
+        lazy="dynamic",
+    )
 
     def set_password(self, password: str) -> None:
         self.password_hash = generate_password_hash(password)
