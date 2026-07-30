@@ -3,11 +3,8 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from app.blueprints.attendance import attendance_bp
 from app.blueprints.attendance.services import (
-    record_attendance,
-    find_member_by_qr,
-    find_member_by_employee_id,
+    check_in,
     list_attendance,
-    AttendanceError,
 )
 from app.models.enums import AttendanceMethod, UserRole
 from app.security.decorators import roles_required

@@ -110,3 +110,26 @@ def can_change_member_status(current_role, current_branch_id, member):
         return member.branch_id == current_branch_id
 
     return False
+
+def can_view_workout_schedule(current_role, current_branch_id, member):
+    """
+    Determines whether the current user may view a member's workout
+    schedule. All three roles may view a member's schedule, subject to
+    the same branch restriction already used for member management.
+    """
+    return can_manage_member(current_role, current_branch_id, member)
+
+
+def can_manage_workout_schedule(current_role, current_branch_id, member):
+    """
+    Determines whether the current user may create, update, or delete
+    workout schedule entries for the given member. Reuses the same
+    branch-scoping rule as member management (Admin unrestricted,
+    Operation Manager restricted to their own branch), but excludes
+    Receptionist entirely, since Receptionists have read-only access
+    to workout schedules.
+    """
+    if current_role == UserRole.RECEPTIONIST:
+        return False
+
+    return can_manage_member(current_role, current_branch_id, member)
